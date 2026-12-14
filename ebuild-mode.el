@@ -109,6 +109,11 @@ If nil, use two spaces."
   :type 'boolean
   :safe #'booleanp)
 
+(defcustom ebuild-mode-xml-detect-indent t
+  "If non-nil, try to detect the buffer's indentation style (spaces or tabs).
+Fall back to `ebuild-mode-xml-indent-tabs' if it cannot be determined."
+  :type 'boolean)
+
 (defcustom ebuild-mode-enable-bug-reference t
   "If non-nil, enable `bug-reference-prog-mode' in `ebuild-repo-mode'."
   :type 'boolean)
@@ -969,6 +974,16 @@ This will be added to the `write-contents-functions' hook."
   ;; return nil, otherwise the file is presumed to be written
   nil)
 
+(defun ebuild-mode-xml-detect-indent ()
+  "Return t if the first indented tag line starts with a tab.
+Return nil if it starts with a space.
+Return `unknown' if the indentation style cannot be determined."
+  (save-excursion
+    (goto-char (point-min))
+    (if (re-search-forward "^[ \t]+<" nil t)
+	(eq (char-after (match-beginning 0)) ?\t)
+      'unknown)))
+
 (defvar ebuild-repo-mode-map
   (make-sparse-keymap)
   "Keymap for `ebuild-repo-mode'.")
@@ -1053,12 +1068,16 @@ Do nothing if any of the VARIABLEs is already buffer-local.
 				       (regexp-quote (concat comment-start))
 				       ebuild-mode-tag-line-regexp)))
 	 ((derived-mode-p 'nxml-mode)
-	  (let ((indent (if ebuild-mode-xml-indent-tabs 4 2)))
-	    (ebuild-repo-mode-set-local
-	     'nxml-child-indent indent
-	     'nxml-attribute-indent (* 2 indent)))
-	  (ebuild-repo-mode-set-local
-	   'indent-tabs-mode ebuild-mode-xml-indent-tabs))))
+	  (let* ((tabs (if ebuild-mode-xml-detect-indent
+			   (ebuild-mode-xml-detect-indent)
+			 ebuild-mode-xml-indent-tabs))
+		 (tabs (if (eq tabs 'unknown)
+			   ebuild-mode-xml-indent-tabs
+			 tabs))
+		 (indent (if tabs 4 2)))
+	    (ebuild-repo-mode-set-local 'nxml-child-indent indent
+					'nxml-attribute-indent (* 2 indent))
+	    (ebuild-repo-mode-set-local 'indent-tabs-mode tabs)))))
     ;; Disable the mode
     (remove-hook (static-if (boundp 'write-contents-functions)
 		     'write-contents-functions

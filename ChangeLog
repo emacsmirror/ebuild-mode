@@ -1,5 +1,12 @@
 2026-12-14  Ulrich Müller  <ulm@gentoo.org>
 
+	* ebuild-mode.el (ebuild-mode-xml-detect-indent): New defcustom.
+	(ebuild-mode-xml-detect-indent): New function.
+	(ebuild-repo-mode): Call it for nxml-mode buffers if the defcustom
+	is enabled.
+	* test/ebuild-mode-tests.el (ebuild-mode-test-xml-detect-indent):
+	New test.
+
 	* ebuild-mode.el (ebuild-repo-mode-local-vars)
 	(ebuild-repo-mode-bug-reference-enabled): New variables.
 	(ebuild-repo-mode-set-local): New function.

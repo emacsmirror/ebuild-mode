@@ -386,6 +386,16 @@
       (bug-reference-push-button (point-max))
       (should-not found))))
 
+(ert-deftest ebuild-mode-test-xml-detect-indent ()
+  (with-temp-buffer
+    (insert "<tag>no indent</tag>\n")
+    (should (equal (ebuild-mode-xml-detect-indent) 'unknown))
+    (insert "  <tag>spaces</tag>\n")
+    (should (equal (ebuild-mode-xml-detect-indent) nil))
+    (erase-buffer)
+    (insert "\t<tag>tab</tag>\n")
+    (should (equal (ebuild-mode-xml-detect-indent) t))))
+
 (ert-deftest ebuild-mode-test-insert-tag-line ()
   (let ((ebuild-mode-full-name "Larry the Cow")
 	(ebuild-mode-mail-address "larry@example.org"))
