@@ -1,3 +1,13 @@
+2026-12-14  Ulrich Müller  <ulm@gentoo.org>
+
+	* ebuild-mode.el (ebuild-repo-mode-local-vars)
+	(ebuild-repo-mode-bug-reference-enabled): New variables.
+	(ebuild-repo-mode-set-local): New function.
+	(ebuild-repo-mode): Restore the previous state when disabling
+	the minor mode.
+	* test/ebuild-mode-tests.el (ebuild-mode-test-repo-mode):
+	New test.
+
 2026-11-09  Ulrich Müller  <ulm@gentoo.org>
 
 	* Version 1.90 released.

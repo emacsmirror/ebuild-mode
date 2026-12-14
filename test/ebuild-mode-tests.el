@@ -329,6 +329,33 @@
 (declare-function bug-reference-fontify "bug-reference")
 (declare-function bug-reference-push-button "bug-reference")
 
+(ert-deftest ebuild-mode-test-repo-mode ()
+  (cl-letf (((default-value 'tab-width) 10)
+	    (hook (if (boundp 'write-contents-functions)
+		      'write-contents-functions
+		    'write-contents-hooks))
+	    (ebuild-mode-enable-bug-reference t))
+    (with-temp-buffer
+      (dotimes (_ 2)			; run twice to test idempotency
+	(ebuild-repo-mode 1)
+	(should (equal tab-width 4))
+	(should (memq #'ebuild-repo-mode-before-save
+		      (symbol-value hook)))
+	(should (or (not (fboundp 'bug-reference-prog-mode))
+		    (bound-and-true-p bug-reference-prog-mode))))
+      (dotimes (_ 2)
+	(ebuild-repo-mode -1)
+	(should (equal tab-width 10))	; default value restored
+	(should-not (memq #'ebuild-repo-mode-before-save
+			  (symbol-value hook)))
+	(should-not (and (fboundp 'bug-reference-prog-mode)
+			 (bound-and-true-p bug-reference-prog-mode))))
+      (setq tab-width 42)
+      (ebuild-repo-mode 1)
+      (should (equal tab-width 42))	; was already local: unchanged
+      (ebuild-repo-mode -1)
+      (should (equal tab-width 42)))))
+
 (ert-deftest ebuild-mode-test-bug-url ()
   (skip-unless (fboundp 'bug-reference-prog-mode))
   (let* ((ebuild-mode-enable-bug-reference t)

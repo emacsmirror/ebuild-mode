@@ -992,57 +992,83 @@ See `bug-reference-url-format' for further details.")
 
 (defvar bug-reference-bug-regexp)	; bug-reference.el
 (defvar bug-reference-url-format)
+(defvar bug-reference-prog-mode)
 (defvar nxml-child-indent)		; nxml-mode.el
 (defvar nxml-attribute-indent)
+
+(defvar ebuild-repo-mode-local-vars nil)
+(defvar ebuild-repo-mode-bug-reference-enabled nil)
+
+(defun ebuild-repo-mode-set-local (&rest pairs)
+  ;; checkdoc-params: (pairs)
+  "Make each VARIABLE buffer-local and set it to VALUE.
+Save the VARIABLE names in `ebuild-repo-mode-local-vars'.
+Do nothing if any of the VARIABLEs is already buffer-local.
+\n(fn [VARIABLE VALUE]...)"
+  (catch 'return
+    (let ((p pairs))
+      (while p
+	(if (local-variable-p (car p) (current-buffer)) ; XEmacs wants 2 args
+	    (throw 'return nil))
+	(setq p (nthcdr 2 p))))
+    (while pairs
+      (set (make-local-variable (car pairs)) (cadr pairs))
+      (push (car pairs) ebuild-repo-mode-local-vars)
+      (setq pairs (nthcdr 2 pairs)))))
 
 ;;;###autoload
 (define-minor-mode ebuild-repo-mode
   "Minor mode for files in an ebuild repository."
   :lighter " Repo"
   :keymap ebuild-repo-mode-map
-  (setq buffer-file-coding-system 'utf-8-unix)
-  (static-if (featurep 'xemacs)
+  (if ebuild-repo-mode
       (progn
-	(easy-menu-add ebuild-repo-mode-menu)
-	;; make-local-hook gives a byte-compiler warning in GNU Emacs
-	(make-local-hook 'write-contents-hooks)
-	(add-hook 'write-contents-hooks
-		  #'ebuild-repo-mode-before-save t t))
-    (add-hook 'write-contents-functions
-	      #'ebuild-repo-mode-before-save t t))
-  (unless (local-variable-p 'fill-column (current-buffer)) ; XEmacs wants 2 args
-    (setq fill-column 72))
-  (unless (local-variable-p 'tab-width (current-buffer))
-    (setq tab-width 4))
-  (when (fboundp 'bug-reference-prog-mode)
-    ;; separate whens to suppress a byte-compiler warning in XEmacs
-    (when (and
-	   ebuild-mode-enable-bug-reference
-	   (not (local-variable-p 'bug-reference-bug-regexp (current-buffer)))
-	   (not (local-variable-p 'bug-reference-url-format (current-buffer))))
-      (set (make-local-variable 'bug-reference-bug-regexp)
-	   ebuild-mode-bug-regexp)
-      (set (make-local-variable 'bug-reference-url-format)
-	   ebuild-mode-bug-url-format)
-      (bug-reference-prog-mode 1)))
-  (cond
-   ((derived-mode-p 'conf-unix-mode)
-    (unless (local-variable-p 'paragraph-separate (current-buffer))
-      ;; Prevent fill-paragraph from rewrapping the paragraph into
-      ;; a preceding author/date tag line
-      (set (make-local-variable 'paragraph-separate)
-	   (concat (default-value 'paragraph-separate)
-		   "\\|^"
-		   (regexp-quote (concat comment-start))
-		   ebuild-mode-tag-line-regexp))))
-   ((derived-mode-p 'nxml-mode)
-    (unless (or (local-variable-p 'nxml-child-indent (current-buffer))
-		(local-variable-p 'nxml-attribute-indent (current-buffer)))
-      (let ((indent (if ebuild-mode-xml-indent-tabs 4 2)))
-	(set (make-local-variable 'nxml-child-indent) indent)
-	(set (make-local-variable 'nxml-attribute-indent) (* 2 indent))))
-    (unless (local-variable-p 'indent-tabs-mode (current-buffer))
-      (setq indent-tabs-mode ebuild-mode-xml-indent-tabs)))))
+	(setq buffer-file-coding-system 'utf-8-unix)
+	(static-if (featurep 'xemacs)
+	    (easy-menu-add ebuild-repo-mode-menu))
+	(add-hook (static-if (boundp 'write-contents-functions)
+		      'write-contents-functions
+		    'write-contents-hooks)
+		  #'ebuild-repo-mode-before-save t t)
+	(make-local-variable 'ebuild-repo-mode-local-vars)
+	(ebuild-repo-mode-set-local 'fill-column 72)
+	(ebuild-repo-mode-set-local 'tab-width 4)
+	(when (fboundp 'bug-reference-prog-mode)
+	  ;; separate whens to suppress a byte-compiler warning in XEmacs
+	  (when ebuild-mode-enable-bug-reference
+	    (ebuild-repo-mode-set-local
+	     'bug-reference-bug-regexp ebuild-mode-bug-regexp
+	     'bug-reference-url-format ebuild-mode-bug-url-format)
+	    (unless (bound-and-true-p bug-reference-prog-mode)
+	      (bug-reference-prog-mode 1)
+	      (ebuild-repo-mode-set-local
+	       'ebuild-repo-mode-bug-reference-enabled t))))
+	(cond
+	 ((derived-mode-p 'conf-unix-mode)
+	  ;; Prevent fill-paragraph from rewrapping the paragraph into
+	  ;; a preceding author/date tag line
+	  (ebuild-repo-mode-set-local
+	   'paragraph-separate (concat (default-value 'paragraph-separate)
+				       "\\|^"
+				       (regexp-quote (concat comment-start))
+				       ebuild-mode-tag-line-regexp)))
+	 ((derived-mode-p 'nxml-mode)
+	  (let ((indent (if ebuild-mode-xml-indent-tabs 4 2)))
+	    (ebuild-repo-mode-set-local
+	     'nxml-child-indent indent
+	     'nxml-attribute-indent (* 2 indent)))
+	  (ebuild-repo-mode-set-local
+	   'indent-tabs-mode ebuild-mode-xml-indent-tabs))))
+    ;; Disable the mode
+    (remove-hook (static-if (boundp 'write-contents-functions)
+		     'write-contents-functions
+		   'write-contents-hooks)
+		 #'ebuild-repo-mode-before-save t)
+    (when (fboundp 'bug-reference-prog-mode)
+      (when ebuild-repo-mode-bug-reference-enabled
+	(bug-reference-prog-mode -1)))
+    (mapc #'kill-local-variable ebuild-repo-mode-local-vars)
+    (kill-local-variable 'ebuild-repo-mode-local-vars)))
 
 (defun ebuild-repo-mode-maybe-enable ()
   "Enable `ebuild-repo-mode' when the file is in an ebuild repository."
